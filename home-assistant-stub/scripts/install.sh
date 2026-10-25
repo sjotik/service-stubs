@@ -11,7 +11,9 @@
 #    INSTALL_DIR  — куда положить статику   (по умолчанию /var/www/home-assistant-stub/www)
 #    HTTP_ONLY    — 1: обслуживать по обычному HTTP без TLS (для локальных проверок)
 #    HTTP_PORT    — порт для HTTP_ONLY (по умолчанию 80)
-#    INSTALL_NGINX— 1: если nginx не установлен, поставить его через apt (иначе — стоп)
+#    ACCEPT_INSTALL_UTIL — yes: ставить недостающие пакеты через apt без вопроса
+#                  (без ключа — вопрос [y/N] в интерактиве, иначе стоп)
+#    WITH_ALL    — yes: всё дополнительное без вопросов (подробнее: --help)
 #    FORCE        — 1: игнорировать обнаруженный конфликт по домену/порту (на свой риск)
 #    DISABLE_DEFAULT_SITE — 1: отключить дефолтный сайт nginx (по умолчанию 0)
 #    RELOAD_CMD   — команда перезагрузки (по умолчанию systemctl reload nginx)
@@ -41,8 +43,11 @@ usage() { cat <<'USAGE'
   HTTP_ONLY=1  plain HTTP без TLS (SSL_CERT/SSL_KEY не нужны).
   HTTP_PORT    старый алиас PORT для HTTP_ONLY (по умолчанию 80).
   INSTALL_DIR  куда положить статику (по умолчанию /var/www/home-assistant-stub/www).
-  INSTALL_NGINX=1        поставить nginx через apt, если его нет (иначе — стоп).
+  ACCEPT_INSTALL_UTIL=yes  ставить недостающие пакеты (nginx, утилиты) через apt без вопроса.
+               Без ключа — спросит [y/N] при интерактивном запуске, иначе стоп.
   FORCE=1               игнорировать конфликт по домену/порту.
+  WITH_ALL=yes          всё дополнительное без вопросов (сейчас = ACCEPT_INSTALL_UTIL=yes).
+                        FORCE не включает.
   DISABLE_DEFAULT_SITE=1  отключить дефолтный сайт nginx.
   RELOAD_CMD   команда перезагрузки (по умолчанию: systemctl reload nginx).
 
@@ -68,7 +73,13 @@ NGINX_ETC="${NGINX_ETC:-/etc/nginx}"
 HTTP_ONLY="${HTTP_ONLY:-0}"
 HTTP_PORT="${HTTP_PORT:-80}"
 LISTEN_ADDR="${LISTEN_ADDR:-}"   # адрес прослушивания в HTTP_ONLY: напр. 127.0.0.1 (loopback); пусто=все интерфейсы
-INSTALL_NGINX="${INSTALL_NGINX:-0}"
+ACCEPT_INSTALL_UTIL="${ACCEPT_INSTALL_UTIL:-}"
+WITH_ALL="${WITH_ALL:-}"
+# «да» в любом регистре: 1, y, yes, да
+is_yes() { case "$1" in 1|[yY]|[yY][eE][sS]|да|Да|ДА) return 0 ;; *) return 1 ;; esac; }
+if is_yes "$WITH_ALL"; then   # всё дополнительное без вопросов; явно заданный ключ важнее
+    : "${ACCEPT_INSTALL_UTIL:=yes}"
+fi
 FORCE="${FORCE:-0}"
 DISABLE_DEFAULT_SITE="${DISABLE_DEFAULT_SITE:-0}"
 RELOAD_CMD="${RELOAD_CMD:-systemctl reload nginx}"
@@ -78,31 +89,69 @@ die(){ echo "ОШИБКА: $*" >&2; exit 1; }
 info(){ echo ">>> $*"; }
 esc(){ printf '%s' "$1" | sed 's/[&/\]/\\&/g'; }   # экранирование для sed-замены
 
+# вопрос да/нет: $1 — значение ключа (yes/no, пусто — спросить), $2 — текст вопроса.
+# Без ключа и без терминала — «нет».
+ask_yes() {
+    local a="$1"
+    if [ -z "$a" ]; then
+        if [ -t 0 ]; then
+            printf '%s [y/N]: ' "$2"
+            IFS= read -r a || a=""
+        fi
+    fi
+    is_yes "$a"
+}
+
 # ---------- preflight ----------
 [ "$(id -u)" = "0" ] || die "запустите от root (sudo)"
 [ -n "$DOMAIN" ] || die "не задан DOMAIN (напр. DOMAIN=ha.example.ru)"
 [ -d "$SRC/www" ] && [ -f "$SRC/nginx/$CONF_NAME" ] \
     || die "каталог home-assistant-stub повреждён: нет www/ или nginx/$CONF_NAME"
 
-# ---------- nginx: наличие / установка ----------
-if ! command -v nginx >/dev/null 2>&1; then
-    if [ "$INSTALL_NGINX" = "1" ]; then
-        info "nginx не найден — устанавливаю (apt)"
-        if command -v apt-get >/dev/null 2>&1; then
-            apt-get update -y && apt-get install -y nginx
-        else
-            die "apt-get не найден — установите nginx вручную и повторите"
+# ---------- зависимости: проверка / установка ----------
+# Отсутствующие команды предлагается поставить через apt (пакеты Debian/Ubuntu):
+# ACCEPT_INSTALL_UTIL=yes — без вопроса; иначе вопрос [y/N] (интерактивно) либо стоп.
+# apt без чтения терминала; если apt/dpkg заняты (напр. unattended-upgrades) — ждём до 10 минут
+apt_get() {
+    local err t=0 rc
+    err="$(mktemp)"
+    while :; do
+        rc=0
+        DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 "$@" </dev/null 2>"$err" || rc=$?
+        if [ "$rc" != 0 ] && grep -q 'Could not get lock' "$err" && [ "$t" -lt 600 ]; then
+            [ "$t" = 0 ] && info "apt/dpkg занят другим процессом — жду (до 10 мин)"
+            sleep 5; t=$((t + 5)); continue
         fi
-    else
-        die "nginx не установлен. Установите его (apt install nginx) и повторите, либо запустите с INSTALL_NGINX=1"
-    fi
-fi
-command -v nginx >/dev/null 2>&1 || die "nginx так и не доступен после установки"
-
-# утилиты
-MISSING=""
-for c in sed find xargs cp ln; do command -v "$c" >/dev/null 2>&1 || MISSING="$MISSING $c"; done
-[ -z "$MISSING" ] || die "не хватает утилит:$MISSING"
+        cat "$err" >&2; rm -f "$err"
+        return "$rc"
+    done
+}
+ensure_deps() {
+    local missing="" pkgs="" c p
+    for c in "$@"; do
+        command -v "$c" >/dev/null 2>&1 && continue
+        missing="$missing $c"
+        case "$c" in
+            find|xargs)       p=findutils ;;
+            cp|ln|head|tr|od) p=coreutils ;;
+            *)                p="$c" ;;
+        esac
+        case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac
+    done
+    [ -z "$missing" ] && return 0
+    echo "Не хватает:$missing (пакеты:$pkgs)"
+    command -v apt-get >/dev/null 2>&1 || die "apt-get не найден — установите вручную:$pkgs"
+    ask_yes "$ACCEPT_INSTALL_UTIL" "Установить через apt:$pkgs?" \
+        || die "установите:$pkgs (или запустите с ACCEPT_INSTALL_UTIL=yes)"
+    info "ставлю (apt):$pkgs"
+    apt_get update -y
+    # shellcheck disable=SC2086
+    apt_get install -y $pkgs
+    for c in $missing; do
+        command -v "$c" >/dev/null 2>&1 || die "$c так и не доступен после установки"
+    done
+}
+ensure_deps nginx sed find xargs cp ln
 
 # текущий конфиг рабочий?
 nginx -t >/dev/null 2>&1 || echo "ВНИМАНИЕ: текущий 'nginx -t' уже возвращает ошибку — проверьте существующий конфиг"
@@ -132,16 +181,58 @@ else
     listen [::]:${LISTEN_PORT}${SSL_SFX};"
 fi
 
-# ---------- проверка конфликтов по домену/порту (до записи конфига) ----------
-# Ищем server_name == DOMAIN в чужих активных конфигах (свой — по имени файла — пропускаем).
-CONFLICTS="$(nginx -T 2>/dev/null | awk -v d="$DOMAIN" -v self="$CONF_NAME" '
-    /^# configuration file / { f=$4; sub(/:$/,"",f); next }
-    /^[[:space:]]*server_name[[:space:]]/ {
-        line=$0; gsub(/;/,"",line);
-        for (i=2;i<=NF;i++) if ($i==d && f !~ self) { print f; break }
+# ---------- проверка конфликта по домену/порту (до записи конфига) ----------
+# Конфликт = чужой server-блок с тем же server_name на том же порту (свой файл пропускаем).
+CHECK_PORTS="$LISTEN_PORT"
+if [ "$HTTP_ONLY" != "1" ] && [ -z "$LISTEN_ADDR" ] && [ "$LISTEN_PORT" = "443" ]; then
+    CHECK_PORTS="$CHECK_PORTS 80"   # + редирект HTTP->HTTPS
+fi
+CONFLICTS="$(nginx -T 2>/dev/null | awk -v d="$DOMAIN" -v self="$CONF_NAME" -v ports=" $CHECK_PORTS " '
+    function server_done(   n, a, i) {
+        if (hasname && fbase != self) {
+            if (lp == "") lp = " 80"
+            n = split(lp, a, " ")
+            for (i = 1; i <= n; i++) if (index(ports, " " a[i] " ")) { print f " (порт " a[i] ")"; break }
+        }
+        insrv = 0
+    }
+    function stmt_done(   v, i) {
+        if (insrv && depth == sdepth + 1) {
+            if (cur[1] == "server_name") {
+                for (i = 2; i <= nc; i++) if (tolower(cur[i]) == tolower(d)) hasname = 1
+            } else if (cur[1] == "listen") {
+                v = cur[2]
+                if (v ~ /:[0-9]+$/) sub(/.*:/, "", v); else if (v !~ /^[0-9]+$/) v = 80
+                lp = lp " " v
+            }
+        }
+        nc = 0
+    }
+    /^# configuration file / { f = $4; sub(/:$/, "", f); m = split(f, b, "/"); fbase = b[m]; depth = 0; insrv = 0; nc = 0; next }
+    {
+        line = $0
+        gsub(/"[^"]*"/, "S", line); gsub(/\047[^\047]*\047/, "S", line)   # строки в кавычках
+        sub(/#.*/, "", line)                                                # комментарии
+        gsub(/[{};]/, " & ", line)
+        n = split(line, w, /[[:space:]]+/)
+        for (j = 1; j <= n; j++) {
+            x = w[j]
+            if (x == "") continue
+            if (x == "{") {
+                if (!insrv && nc >= 1 && cur[1] == "server") { insrv = 1; sdepth = depth; hasname = 0; lp = "" }
+                depth++; nc = 0
+            } else if (x == "}") {
+                depth--; nc = 0
+                if (insrv && depth == sdepth) server_done()
+            } else if (x == ";") {
+                stmt_done()
+            } else {
+                cur[++nc] = x
+            }
+        }
     }' | sort -u || true)"
 if [ -n "$CONFLICTS" ]; then
-    echo "ВНИМАНИЕ: домен '$DOMAIN' уже используется как server_name в:"
+    echo "ВНИМАНИЕ: домен '$DOMAIN' на этом порту уже обслуживается в:"
     echo "$CONFLICTS" | sed 's/^/    /'
     [ "$FORCE" = "1" ] || die "конфликт конфигурации. Смените DOMAIN/порт, уберите чужой server-блок, или запустите с FORCE=1 (на свой риск). Чужие конфиги не трогаю."
     echo "    FORCE=1 — продолжаю, несмотря на конфликт."

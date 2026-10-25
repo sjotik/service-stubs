@@ -41,9 +41,14 @@ deploy.sh — скачать заглушку <service> из релиза sjotik
   LISTEN_ADDR  адрес прослушивания (напр. 127.0.0.1); пусто = все интерфейсы
   PORT         порт (по умолчанию 443 TLS / 80 HTTP_ONLY)
   HTTP_ONLY=1  plain HTTP без TLS (SSL_* не нужны)
+  ACCEPT_INSTALL_UTIL=yes  ставить недостающие пакеты без вопроса
+  WITH_ALL=yes всё дополнительное без вопросов (FORCE не включает)
+  FORCE=1      продолжить при конфликте домена/порта
+  nextcloud:   WITH_AUTOUPDATE=yes|no, WITH_COTURN=yes|no, COTURN_LISTEN_IP
   REF          релиз: latest (по умолчанию) или тег, напр. v2026.10.16
   REPO         репозиторий (по умолчанию sjotik/service-stubs)
-  (прочие переменные install.sh пробрасываются как есть: INSTALL_DIR, FORCE, ...)
+  (прочие переменные install.sh пробрасываются как есть: INSTALL_DIR, DISABLE_DEFAULT_SITE, ...;
+   полный список — bash <service>-stub/scripts/install.sh --help)
 
 ПРИМЕРЫ:
   # за xray (SNI-passthrough): свой серт на loopback-порту

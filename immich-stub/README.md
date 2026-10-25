@@ -56,13 +56,32 @@ sudo DOMAIN=photos.example.ru \
      bash scripts/install.sh
 ```
 
-Скрипт: проверяет наличие nginx (ставит по `INSTALL_NGINX=1`, иначе — стоп с
-сообщением), проверяет конфликт по домену/порту через `nginx -T` (чужое не трогает;
-обход — `FORCE=1`), копирует статику, подставляет домен/пути, включает сайт,
-`nginx -t` и reload. Автообновления версии/cron нет — версия зафиксирована в `www/_svc`.
+Скрипт:
+1. проверяет зависимости (nginx, sed, find, xargs, cp, ln) и предлагает поставить
+   недостающее через apt;
+2. проверяет конфликт по домену/порту через `nginx -T` — чужой server-блок с тем же
+   `server_name` на том же порту (чужие конфиги не трогает; обход — `FORCE=1`);
+3. копирует статику, подставляет домен/пути, включает сайт, `nginx -t` и reload.
 
-Переменные: `DOMAIN`, `SSL_CERT`, `SSL_KEY`, `INSTALL_DIR`, `HTTP_ONLY`, `HTTP_PORT`,
-`INSTALL_NGINX`, `FORCE`, `DISABLE_DEFAULT_SITE`, `RELOAD_CMD`.
+Автообновления версии/cron нет — версия зафиксирована в `www/_svc`.
+
+Переменные (полный список — `bash scripts/install.sh --help`):
+
+| Переменная | Назначение |
+|---|---|
+| `DOMAIN` | имя сайта (`server_name`), обязательно |
+| `SSL_CERT`, `SSL_KEY` | сертификат и ключ (не нужны при `HTTP_ONLY=1`) |
+| `LISTEN_ADDR` | адрес прослушивания, напр. `127.0.0.1` (за фронт-прокси); пусто — все интерфейсы |
+| `PORT` | порт; по умолчанию 443 (TLS) или 80 (`HTTP_ONLY`). `HTTP_PORT` — старый алиас |
+| `HTTP_ONLY=1` | plain HTTP без TLS (для локальных проверок) |
+| `INSTALL_DIR` | куда положить статику (по умолчанию `/var/www/immich-stub/www`) |
+| `ACCEPT_INSTALL_UTIL=yes` | ставить недостающие пакеты без вопроса (без ключа — вопрос `[y/N]`, без терминала — стоп) |
+| `WITH_ALL=yes` | всё дополнительное без вопросов (сейчас = `ACCEPT_INSTALL_UTIL=yes`); `FORCE` не включает |
+| `FORCE=1` | продолжить, несмотря на конфликт домена/порта |
+| `DISABLE_DEFAULT_SITE=1` | отключить дефолтный сайт nginx |
+| `RELOAD_CMD` | команда перезагрузки (по умолчанию `systemctl reload nginx`) |
+
+Значения «да» принимаются в любом регистре: `1`, `y`, `yes`, `да`.
 
 ## Проверка после установки
 
@@ -79,7 +98,7 @@ curl -s -X POST https://photos.example.ru/api/auth/login \
 ```bash
 docker run -d --name imtest -p 8080:80 -v "$PWD:/src:ro" nginx:stable
 docker exec imtest rm -f /etc/nginx/conf.d/default.conf
-docker exec -e DOMAIN=localhost -e HTTP_ONLY=1 -e HTTP_PORT=80 \
+docker exec -e DOMAIN=localhost -e HTTP_ONLY=1 -e PORT=80 \
   -e RELOAD_CMD='nginx -s reload' imtest bash /src/scripts/install.sh
 curl -s http://localhost:8080/api/server/version
 ```

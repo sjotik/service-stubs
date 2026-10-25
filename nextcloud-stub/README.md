@@ -44,7 +44,7 @@ Nextcloud и ничего не хранит. Любая попытка вход�
 ## Структура
 
 ```
-nc-stub/
+nextcloud-stub/
   nginx/
     nextcloud-stub.conf          # server-блок (плейсхолдеры подставляет install.sh)
     snippets/
@@ -63,7 +63,7 @@ nc-stub/
 
 ## Установка
 
-На сервере (Debian/Ubuntu с nginx), от root, из каталога `nc-stub`:
+На сервере (Debian/Ubuntu с nginx), от root, из каталога `nextcloud-stub`:
 
 ```bash
 sudo DOMAIN=cloud.example.ru \
@@ -73,16 +73,43 @@ sudo DOMAIN=cloud.example.ru \
 ```
 
 Скрипт:
-1. копирует статику в `/var/www/nc-stub/www` (меняется `INSTALL_DIR`);
-2. подставляет домен в текстовые файлы;
-3. ставит сниппеты в `/etc/nginx/snippets/` и конфиг в `sites-available`
+1. спрашивает, включать ли автообновление версии (`WITH_AUTOUPDATE=yes|no` — без вопроса);
+2. проверяет зависимости (nginx, утилиты; для автообновления — python3 и cron) и предлагает
+   поставить недостающее через apt;
+3. проверяет конфликт по домену/порту через `nginx -T` — чужой server-блок с тем же
+   `server_name` на том же порту (чужие конфиги не трогает; обход — `FORCE=1`);
+4. копирует статику в `/var/www/nc-stub/www` (меняется `INSTALL_DIR`);
+5. подставляет домен в текстовые файлы;
+6. ставит сниппеты в `/etc/nginx/snippets/` и конфиг в `sites-available`
    (или `conf.d`, если каталога нет), включает сайт;
-4. генерирует случайное имя сессионной cookie;
-5. `nginx -t` и перезагрузка;
-6. ставит cron автообновления версии (`ENABLE_CRON=0` чтобы отключить).
+7. генерирует случайное имя сессионной cookie;
+8. `nginx -t` и перезагрузка;
+9. если автообновление включено — копирует `update_version.py` и `VERSION` в постоянный
+   каталог над статикой и ставит cron (`/etc/cron.d/nc-stub-version`);
+10. в конце спрашивает, поставить ли coturn (см. раздел ниже).
 
-Переменные: `DOMAIN`, `SSL_CERT`, `SSL_KEY`, `INSTALL_DIR`, `ENABLE_CRON`,
-`MAJOR_POLICY` (`same`|`latest`), `RELOAD_CMD`.
+Переменные (полный список — `bash scripts/install.sh --help`):
+
+| Переменная | Назначение |
+|---|---|
+| `DOMAIN` | имя сайта (`server_name`), обязательно |
+| `SSL_CERT`, `SSL_KEY` | сертификат и ключ (не нужны при `HTTP_ONLY=1`) |
+| `LISTEN_ADDR` | адрес прослушивания, напр. `127.0.0.1` (за фронт-прокси); пусто — все интерфейсы |
+| `PORT` | порт; по умолчанию 443 (TLS) или 80 (`HTTP_ONLY`). `HTTP_PORT` — старый алиас |
+| `HTTP_ONLY=1` | plain HTTP без TLS (для локальных проверок) |
+| `INSTALL_DIR` | куда положить статику (по умолчанию `/var/www/nc-stub/www`) |
+| `ACCEPT_INSTALL_UTIL=yes` | ставить недостающие пакеты без вопроса (без ключа — вопрос `[y/N]`, без терминала — стоп) |
+| `WITH_AUTOUPDATE=yes` | включить автообновление версии (cron + python3) без вопроса; `=no` — не включать |
+| `MAJOR_POLICY` | `same` (по умолчанию) или `latest` — политика автообновления, см. ниже |
+| `CRON_SCHEDULE` | расписание cron (по умолчанию `17 4 * * 1` — раз в неделю) |
+| `WITH_COTURN=yes` | поставить coturn без вопроса; `=no` — пропустить (см. раздел coturn) |
+| `COTURN_LISTEN_IP` | IP для coturn (по умолчанию — IP основного интерфейса) |
+| `WITH_ALL=yes` | всё дополнительное без вопросов: `ACCEPT_INSTALL_UTIL`, `WITH_AUTOUPDATE`, `WITH_COTURN` (явно заданный ключ важнее, напр. `WITH_ALL=yes WITH_COTURN=no`); `FORCE` не включает |
+| `FORCE=1` | продолжить, несмотря на конфликт домена/порта |
+| `DISABLE_DEFAULT_SITE=1` | отключить дефолтный сайт nginx |
+| `RELOAD_CMD` | команда перезагрузки (по умолчанию `systemctl reload nginx`) |
+
+Значения «да» принимаются в любом регистре: `1`, `y`, `yes`, `да`.
 
 Проверка после установки:
 
@@ -106,12 +133,16 @@ python3 scripts/update_version.py              # применить к www/ ря
 
 **Какие каталоги обновляются.** nginx отдаёт сайт не из `www/` рядом со скриптом, а из
 копии, которую сделал install.sh (`INSTALL_DIR`, по умолчанию `/var/www/nc-stub/www`).
-Поэтому каталоги передаются явно через `--www` (можно несколько раз), и cron от install.sh
-обновляет оба — исходники и то, что отдаёт сайт:
+При включённом автообновлении install.sh кладёт `update_version.py` и `VERSION` в каталог
+над статикой (`/var/www/nc-stub/scripts/`, `/var/www/nc-stub/VERSION`), поэтому каталог,
+из которого запускалась установка (в т.ч. временный у `deploy.sh`), потом не нужен.
+cron обновляет то, что отдаёт сайт:
 
 ```bash
-python3 scripts/update_version.py --www /root/nc-stub/www --www /var/www/nc-stub/www
+python3 /var/www/nc-stub/scripts/update_version.py --www /var/www/nc-stub/www
 ```
+
+Каталоги передаются через `--www`, можно несколько раз.
 
 Текущая версия каждого каталога берётся из его `_svc/status.json`, поэтому разошедшиеся
 по версии каталоги обновляются корректно. Без `--www` обновляется только `www/` рядом со
@@ -121,6 +152,22 @@ python3 scripts/update_version.py --www /root/nc-stub/www --www /var/www/nc-stub
 или `latest` (переходить на новый мажор, но не на релиз `x.y.0` — ждём первый патч).
 Для cron install.sh ставит запуск раз в неделю со случайной задержкой `--jitter`
 (меняется через `CRON_SCHEDULE`, напр. раз в месяц `"17 4 1 * *"`).
+
+## coturn (TURN для Nextcloud Talk)
+
+По `WITH_COTURN=yes` (или ответу `y` в конце установки) дополнительно ставится coturn —
+TURN/STUN-сервер, который у Nextcloud обычно стоит рядом для звонков Talk:
+
+- слушает `3478` по UDP и TCP на IP основного интерфейса (определяется через `ip route`,
+  без iproute2 — по `/proc`; не определился — все интерфейсы; задать вручную —
+  `COTURN_LISTEN_IP`);
+- TLS/DTLS-листенер не поднимается (5349 свободен);
+- доступ только по общему секрету (`use-auth-secret`), секрет случайный и нигде не
+  публикуется; релей во внутренние сети запрещён (`denied-peer-ip`);
+- диапазон релей-портов узкий и в фаерволе не открывается; при наличии ufw добавляются
+  только правила `3478/udp` и `3478/tcp`;
+- `/etc/turnserver.conf` пишется до установки пакета и сохраняется при ней — служба ни разу
+  не стартует со штатным конфигом; после запуска скрипт проверяет, что служба поднялась.
 
 ## Ограничения
 
@@ -143,11 +190,11 @@ python3 scripts/update_version.py --www /root/nc-stub/www --www /var/www/nc-stub
 Проще всего — по обычному HTTP, без сертификата (`HTTP_ONLY=1`):
 
 ```bash
-docker run -d --name nctest -p 8080:80 -v "$PWD/nc-stub:/src:ro" nginx:stable
+docker run -d --name nctest -p 8080:80 -v "$PWD:/src:ro" nginx:stable
 # у образа свой дефолтный сайт на :80 — убираем, чтобы не перехватывал
 docker exec nctest rm -f /etc/nginx/conf.d/default.conf
-docker exec -e DOMAIN=localhost -e HTTP_ONLY=1 -e HTTP_PORT=80 \
-  -e RELOAD_CMD='nginx -s reload' -e ENABLE_CRON=0 \
+docker exec -e DOMAIN=localhost -e HTTP_ONLY=1 -e PORT=80 \
+  -e RELOAD_CMD='nginx -s reload' -e ACCEPT_INSTALL_UTIL=yes \
   nctest bash /src/scripts/install.sh
 curl -s http://localhost:8080/status.php
 # открыть в браузере: http://localhost:8080/
