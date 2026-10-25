@@ -5,7 +5,7 @@
 #  Поведение снято со снимка эталонного Home Assistant 2026.9.4.
 #
 #  Настройка через переменные окружения:
-#    DOMAIN       — имя сайта (server_name), напр. ha.example.ru   [обязательно]
+#    DOMAIN       — имя сайта (server_name), напр. ha.example.com   [обязательно]
 #    SSL_CERT     — путь к fullchain сертификату   (не нужен при HTTP_ONLY=1)
 #    SSL_KEY      — путь к приватному ключу         (не нужен при HTTP_ONLY=1)
 #    INSTALL_DIR  — куда положить статику   (по умолчанию /var/www/home-assistant-stub/www)
@@ -19,9 +19,9 @@
 #    RELOAD_CMD   — команда перезагрузки (по умолчанию systemctl reload nginx)
 #
 #  Прод (TLS):
-#    sudo DOMAIN=ha.example.ru \
-#         SSL_CERT=/etc/letsencrypt/live/ha.example.ru/fullchain.pem \
-#         SSL_KEY=/etc/letsencrypt/live/ha.example.ru/privkey.pem \
+#    sudo DOMAIN=ha.example.com \
+#         SSL_CERT=/etc/letsencrypt/live/ha.example.com/fullchain.pem \
+#         SSL_KEY=/etc/letsencrypt/live/ha.example.com/privkey.pem \
 #         bash scripts/install.sh
 #  Локально по HTTP:
 #    sudo DOMAIN=localhost HTTP_ONLY=1 HTTP_PORT=8080 bash scripts/install.sh
@@ -32,7 +32,7 @@ usage() { cat <<'USAGE'
 Установка Home Assistant-заглушки на nginx. Параметры передаются переменными окружения.
 
 ОБЯЗАТЕЛЬНЫЕ:
-  DOMAIN       имя сайта (server_name), напр. example.ru
+  DOMAIN       имя сайта (server_name), напр. example.com
   SSL_CERT     путь к fullchain-сертификату   (обязателен, кроме HTTP_ONLY=1)
   SSL_KEY      путь к приватному ключу         (обязателен, кроме HTTP_ONLY=1)
 
@@ -53,9 +53,9 @@ usage() { cat <<'USAGE'
 
 ПРИМЕРЫ:
   # standalone TLS на :443 (+ редирект с :80)
-  sudo DOMAIN=cloud.example.ru SSL_CERT=/…/fullchain.pem SSL_KEY=/…/privkey.pem bash scripts/install.sh
+  sudo DOMAIN=cloud.example.com SSL_CERT=/…/fullchain.pem SSL_KEY=/…/privkey.pem bash scripts/install.sh
   # за xray (SNI-passthrough): свой серт на loopback-порту
-  sudo DOMAIN=cloud.example.ru SSL_CERT=/…/fullchain.pem SSL_KEY=/…/privkey.pem \
+  sudo DOMAIN=cloud.example.com SSL_CERT=/…/fullchain.pem SSL_KEY=/…/privkey.pem \
        LISTEN_ADDR=127.0.0.1 PORT=8443 bash scripts/install.sh
   # локальный тест без TLS
   sudo DOMAIN=localhost HTTP_ONLY=1 PORT=8080 bash scripts/install.sh
@@ -104,7 +104,7 @@ ask_yes() {
 
 # ---------- preflight ----------
 [ "$(id -u)" = "0" ] || die "запустите от root (sudo)"
-[ -n "$DOMAIN" ] || die "не задан DOMAIN (напр. DOMAIN=ha.example.ru)"
+[ -n "$DOMAIN" ] || die "не задан DOMAIN (напр. DOMAIN=ha.example.com)"
 [ -d "$SRC/www" ] && [ -f "$SRC/nginx/$CONF_NAME" ] \
     || die "каталог home-assistant-stub повреждён: нет www/ или nginx/$CONF_NAME"
 

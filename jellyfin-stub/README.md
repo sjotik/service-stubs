@@ -48,9 +48,9 @@ jellyfin-stub/
 На сервере (Debian/Ubuntu с nginx), от root, из каталога `jellyfin-stub`:
 
 ```bash
-sudo DOMAIN=media.example.ru \
-     SSL_CERT=/etc/letsencrypt/live/media.example.ru/fullchain.pem \
-     SSL_KEY=/etc/letsencrypt/live/media.example.ru/privkey.pem \
+sudo DOMAIN=media.example.com \
+     SSL_CERT=/etc/letsencrypt/live/media.example.com/fullchain.pem \
+     SSL_KEY=/etc/letsencrypt/live/media.example.com/privkey.pem \
      bash scripts/install.sh
 ```
 
@@ -82,9 +82,9 @@ sudo DOMAIN=media.example.ru \
 ## Проверка после установки
 
 ```bash
-curl -s  https://media.example.ru/System/Info/Public
-curl -sI https://media.example.ru/web/
-curl -s -X POST https://media.example.ru/Users/AuthenticateByName \
+curl -s  https://media.example.com/System/Info/Public
+curl -sI https://media.example.com/web/
+curl -s -X POST https://media.example.com/Users/AuthenticateByName \
      -H 'Authorization: MediaBrowser Client="Jellyfin Web", Device="Browser", DeviceId="x", Version="10.10.7", Token=""' \
      -H 'Content-Type: application/json' -d '{"Username":"admin","Pw":"x"}'
 ```

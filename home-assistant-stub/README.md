@@ -50,9 +50,9 @@ home-assistant-stub/
 На сервере (Debian/Ubuntu с nginx), от root, из каталога `home-assistant-stub`:
 
 ```bash
-sudo DOMAIN=ha.example.ru \
-     SSL_CERT=/etc/letsencrypt/live/ha.example.ru/fullchain.pem \
-     SSL_KEY=/etc/letsencrypt/live/ha.example.ru/privkey.pem \
+sudo DOMAIN=ha.example.com \
+     SSL_CERT=/etc/letsencrypt/live/ha.example.com/fullchain.pem \
+     SSL_KEY=/etc/letsencrypt/live/ha.example.com/privkey.pem \
      bash scripts/install.sh
 ```
 
@@ -84,10 +84,10 @@ sudo DOMAIN=ha.example.ru \
 ## Проверка после установки
 
 ```bash
-curl -s  https://ha.example.ru/auth/providers
-curl -sI https://ha.example.ru/
-curl -s -X POST https://ha.example.ru/auth/login_flow -H 'Content-Type: application/json' \
-     -d '{"client_id":"https://ha.example.ru/","handler":["homeassistant",null],"redirect_uri":"https://ha.example.ru/","type":"authorize"}'
+curl -s  https://ha.example.com/auth/providers
+curl -sI https://ha.example.com/
+curl -s -X POST https://ha.example.com/auth/login_flow -H 'Content-Type: application/json' \
+     -d '{"client_id":"https://ha.example.com/","handler":["homeassistant",null],"redirect_uri":"https://ha.example.com/","type":"authorize"}'
 ```
 
 ## Локальный тест (HTTP, без сертификата)

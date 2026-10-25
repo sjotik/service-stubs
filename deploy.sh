@@ -4,9 +4,9 @@
 #  Скрипт сам скачивает нужный архив, распаковывает и запускает install.sh.
 #
 #  Использование (на сервере, от root):
-#    sudo DOMAIN=cloud.example.ru \
-#         SSL_CERT=/etc/letsencrypt/live/cloud.example.ru/fullchain.pem \
-#         SSL_KEY=/etc/letsencrypt/live/cloud.example.ru/privkey.pem \
+#    sudo DOMAIN=cloud.example.com \
+#         SSL_CERT=/etc/letsencrypt/live/cloud.example.com/fullchain.pem \
+#         SSL_KEY=/etc/letsencrypt/live/cloud.example.com/privkey.pem \
 #         bash deploy.sh immich
 #
 #    <сервис>: immich | jellyfin | nextcloud | home-assistant

@@ -66,9 +66,9 @@ nextcloud-stub/
 На сервере (Debian/Ubuntu с nginx), от root, из каталога `nextcloud-stub`:
 
 ```bash
-sudo DOMAIN=cloud.example.ru \
-     SSL_CERT=/etc/letsencrypt/live/cloud.example.ru/fullchain.pem \
-     SSL_KEY=/etc/letsencrypt/live/cloud.example.ru/privkey.pem \
+sudo DOMAIN=cloud.example.com \
+     SSL_CERT=/etc/letsencrypt/live/cloud.example.com/fullchain.pem \
+     SSL_KEY=/etc/letsencrypt/live/cloud.example.com/privkey.pem \
      bash scripts/install.sh
 ```
 
@@ -114,8 +114,8 @@ sudo DOMAIN=cloud.example.ru \
 Проверка после установки:
 
 ```bash
-curl -sI https://cloud.example.ru/status.php
-curl -s  https://cloud.example.ru/status.php
+curl -sI https://cloud.example.com/status.php
+curl -s  https://cloud.example.com/status.php
 ```
 
 ## Автообновление версии

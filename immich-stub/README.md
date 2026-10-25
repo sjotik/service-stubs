@@ -50,9 +50,9 @@ immich-stub/
 На сервере (Debian/Ubuntu с nginx), от root, из каталога `immich-stub`:
 
 ```bash
-sudo DOMAIN=photos.example.ru \
-     SSL_CERT=/etc/letsencrypt/live/photos.example.ru/fullchain.pem \
-     SSL_KEY=/etc/letsencrypt/live/photos.example.ru/privkey.pem \
+sudo DOMAIN=photos.example.com \
+     SSL_CERT=/etc/letsencrypt/live/photos.example.com/fullchain.pem \
+     SSL_KEY=/etc/letsencrypt/live/photos.example.com/privkey.pem \
      bash scripts/install.sh
 ```
 
@@ -86,10 +86,10 @@ sudo DOMAIN=photos.example.ru \
 ## Проверка после установки
 
 ```bash
-curl -s  https://photos.example.ru/api/server/version
-curl -s  https://photos.example.ru/.well-known/immich
-curl -sI https://photos.example.ru/
-curl -s -X POST https://photos.example.ru/api/auth/login \
+curl -s  https://photos.example.com/api/server/version
+curl -s  https://photos.example.com/.well-known/immich
+curl -sI https://photos.example.com/
+curl -s -X POST https://photos.example.com/api/auth/login \
      -H 'Content-Type: application/json' -d '{"email":"x@x.io","password":"x"}'
 ```
 
