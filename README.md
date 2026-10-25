@@ -78,18 +78,16 @@ sudo DOMAIN=example.com \
 
 ```bash
 # один раз скачать deploy.sh
-curl -H "Authorization: Bearer <TOKEN>" -sSL \
-  https://raw.githubusercontent.com/sjotik/service-stubs/main/deploy.sh -o deploy.sh
+curl -sSL https://raw.githubusercontent.com/sjotik/service-stubs/main/deploy.sh -o deploy.sh
 
 # раскатать заглушку одной командой (от root)
-sudo TOKEN=<TOKEN> DOMAIN=cloud.example.ru \
+sudo DOMAIN=cloud.example.ru \
      SSL_CERT=/etc/letsencrypt/live/cloud.example.ru/fullchain.pem \
      SSL_KEY=/etc/letsencrypt/live/cloud.example.ru/privkey.pem \
      bash deploy.sh immich
 ```
 
 - `<service>`: `immich` | `jellyfin` | `nextcloud` | `home-assistant` (последний аргумент).
-- `TOKEN` — fine-grained PAT с доступом `Contents: read` на этот (приватный) репозиторий.
 - `REF` — какой релиз брать: `latest` (по умолчанию) или конкретный тег, напр.
   `REF=v2026.10.06`.
 - Локальный тест без TLS: `... HTTP_ONLY=1 PORT=8080 bash deploy.sh immich`.
@@ -105,7 +103,7 @@ sudo TOKEN=<TOKEN> DOMAIN=cloud.example.ru \
 + `PORT`. Заглушки на разных портах → **не конфликтуют** за 80/443:
 
 ```bash
-sudo TOKEN=<TOKEN> DOMAIN=photos.example.com \
+sudo DOMAIN=photos.example.com \
      SSL_CERT=/etc/letsencrypt/live/photos.example.com/fullchain.pem \
      SSL_KEY=/etc/letsencrypt/live/photos.example.com/privkey.pem \
      LISTEN_ADDR=127.0.0.1 PORT=8443 \
