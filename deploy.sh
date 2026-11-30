@@ -9,7 +9,7 @@
 #         SSL_KEY=/etc/letsencrypt/live/cloud.example.com/privkey.pem \
 #         bash deploy.sh immich
 #
-#    <сервис>: immich | jellyfin | nextcloud | home-assistant
+#    <сервис>: immich | jellyfin | nextcloud | home-assistant | gitlab
 #    REF    — какой релиз брать: latest (по умолчанию) или тег, напр. v2026.10.06.
 #
 #  Локальный тест без TLS:
@@ -28,7 +28,7 @@ deploy.sh — скачать заглушку <service> из релиза sjotik
   sudo DOMAIN=... [SSL_CERT=... SSL_KEY=...] [LISTEN_ADDR=... PORT=...] bash deploy.sh <service>
 
 Аргумент (ОБЯЗАТЕЛЕН):
-  <service>    immich | jellyfin | nextcloud | home-assistant
+  <service>    immich | jellyfin | nextcloud | home-assistant | gitlab
 
 ОБЯЗАТЕЛЬНЫЕ переменные:
   DOMAIN       имя сайта (server_name)
@@ -63,8 +63,8 @@ SVC="${1:-}"
 
 case "$SVC" in
     -h|--help|help) usage; exit 0 ;;
-    immich|jellyfin|nextcloud|home-assistant) ;;
-    *) echo "ОШИБКА: укажите сервис: immich | jellyfin | nextcloud | home-assistant" >&2; echo >&2; usage >&2; exit 1 ;;
+    immich|jellyfin|nextcloud|home-assistant|gitlab) ;;
+    *) echo "ОШИБКА: укажите сервис: immich | jellyfin | nextcloud | home-assistant | gitlab" >&2; echo >&2; usage >&2; exit 1 ;;
 esac
 command -v curl    >/dev/null || { echo "ОШИБКА: нет curl" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "ОШИБКА: нет python3 (нужен для разбора ответа GitHub API)" >&2; exit 1; }

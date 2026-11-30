@@ -21,6 +21,7 @@
 | [`nextcloud-stub`](nextcloud-stub/) | [Nextcloud](https://nextcloud.com) — self-hosted облако/файлы | 32.0.14 |
 | [`jellyfin-stub`](jellyfin-stub/) | [Jellyfin](https://jellyfin.org) — self-hosted медиа-сервер | 10.10.7 |
 | [`home-assistant-stub`](home-assistant-stub/) | [Home Assistant](https://www.home-assistant.io) — платформа умного дома | 2026.9.4 |
+| [`gitlab-stub`](gitlab-stub/) | [GitLab CE](https://about.gitlab.com) — self-hosted git-хостинг, CI/CD | 19.6.2 |
 
 
 
@@ -87,7 +88,7 @@ sudo DOMAIN=cloud.example.com \
      bash deploy.sh immich
 ```
 
-- `<service>`: `immich` | `jellyfin` | `nextcloud` | `home-assistant` (последний аргумент).
+- `<service>`: `immich` | `jellyfin` | `nextcloud` | `home-assistant` | `gitlab` (последний аргумент).
 - `REF` — какой релиз брать: `latest` (по умолчанию) или конкретный тег, напр.
   `REF=v2026.10.06`.
 - Локальный тест без TLS: `... HTTP_ONLY=1 PORT=8080 bash deploy.sh immich`.
@@ -114,7 +115,7 @@ sudo DOMAIN=photos.example.com \
 
 - `LISTEN_ADDR=127.0.0.1` — слушать только loopback (порт наружу не открыт). Не задан — все интерфейсы.
 - `PORT` — свой порт у каждой заглушки (immich→8443, jellyfin→8444, nextcloud→8445,
-  home-assistant→8446), чтобы не перекрывали друг друга. (`HTTP_PORT` — старый алиас, только для `HTTP_ONLY`.)
+  home-assistant→8446, gitlab→8447), чтобы не перекрывали друг друга. (`HTTP_PORT` — старый алиас, только для `HTTP_ONLY`.)
 - `SSL_CERT`/`SSL_KEY` — сертификат этой заглушки (TLS терминирует сама заглушка).
 - `DOMAIN` — домен (идёт в `server_name`, а у nextcloud — ещё и в тела ответов).
 - 80-редирект и прослушивание 443 на всех интерфейсах создаются **только** в standalone

@@ -20,7 +20,7 @@ jobs:
       - name: Package stubs
         run: |
           mkdir -p dist
-          for d in immich-stub jellyfin-stub nextcloud-stub home-assistant-stub; do
+          for d in immich-stub jellyfin-stub nextcloud-stub home-assistant-stub gitlab-stub; do
             if [ -d "$d" ]; then
               tar czf "dist/${d}.tar.gz" "$d"
               echo "собрал dist/${d}.tar.gz"
