@@ -435,7 +435,15 @@ install_coturn() {
     local secret
     secret="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 
-    info "пишу /etc/turnserver.conf (3478, без TLS/DTLS, auth, релей закрыт; listen ${wan_ip:-все})"
+    # Число рабочих потоков. Без relay-threads coturn берёт число НАСТРОЕННЫХ процессоров ядра
+    # (на VPS бывает 240 при одном онлайн), запускает до 128 потоков и открывает по сокету udp и tcp
+    # на каждый. Берём число ядер онлайн (nproc), от 1 до 4: для прикрытия этого достаточно.
+    local relay_threads
+    relay_threads="$(nproc 2>/dev/null || echo 1)"
+    [ "$relay_threads" -ge 1 ] 2>/dev/null || relay_threads=1
+    [ "$relay_threads" -le 4 ] || relay_threads=4
+
+    info "пишу /etc/turnserver.conf (3478, без TLS/DTLS, auth, релей закрыт, потоков $relay_threads; listen ${wan_ip:-все})"
     {
         echo "# coturn как прикрытие (decoy). Сгенерирован install.sh Nextcloud-заглушки."
         echo "# Клиентов нет: сервис отвечает на пробы, но реально ничего не релеит."
@@ -453,6 +461,9 @@ install_coturn() {
         echo "# TLS/DTLS-листенер не поднимаем (порты 5349/443 остаются свободны под xray/awg)"
         echo "no-tls"
         echo "no-dtls"
+        echo
+        echo "# потоки: иначе coturn берёт число настроенных (не онлайн) процессоров, на ВМ это сотни сокетов"
+        echo "relay-threads=$relay_threads"
         echo
         echo "# релей не используется; узкий диапазон, в ufw НЕ открывается (клиентов нет)"
         echo "min-port=49152"
